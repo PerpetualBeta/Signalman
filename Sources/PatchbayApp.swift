@@ -14,8 +14,16 @@ struct PatchbayApp: App {
         // NSMenu, which flattens the row labels to plain text and cannot host a Slider.
         // The window style renders it as a popover with full SwiftUI, so the checkmark,
         // sample-rate detail, mute button and volume slider all draw.
-        MenuBarExtra("Patchbay", systemImage: "speaker.wave.2") {
+        //
+        // The bar icon follows the mute state: a slashed speaker when the current output
+        // is muted, whatever set the mute (this app, the keyboard keys, Control Centre).
+        MenuBarExtra {
             MenuContent(engine: engine)
+        } label: {
+            // Label closure, not the systemImage: parameter. Reading the observable
+            // mute state through systemImage: prevented the status item from being
+            // created at all (bisected 2026-12-11); the label closure updates live.
+            Image(systemName: engine.isMuted ? "speaker.slash" : "speaker.wave.2")
         }
         .menuBarExtraStyle(.window)
 
@@ -57,6 +65,13 @@ struct MenuContent: View {
             VolumeRow(engine: engine)
 
             Divider().padding(.vertical, 5)
+
+            // About is the estate-standard pane, vendored byte-identical from
+            // JorvikKit. repoName points at the eventual public repo; the link is
+            // dead until Patchbay is published, which is fine for a private v0.1.
+            Button("About Patchbay") {
+                JorvikAboutView.showWindow(appName: "Patchbay", repoName: "Patchbay")
+            }
 
             HStack {
                 Button("Settings…") {

@@ -18,8 +18,8 @@ fi
 cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 for ARCH in arm64 x86_64; do
-	xcrun swiftc -O -parse-as-library -swift-version 6 \
-		-target "$ARCH-apple-$TARGET_OS" Sources/*.swift -o "build/obj/Patchbay-$ARCH"
+	xcrun swiftc -O -parse-as-library \
+		-target "$ARCH-apple-$TARGET_OS" Sources/*.swift Sources/JorvikKit/*.swift -o "build/obj/Patchbay-$ARCH"
 done
 lipo -create build/obj/Patchbay-arm64 build/obj/Patchbay-x86_64 -output "$APP/Contents/MacOS/Patchbay"
 
