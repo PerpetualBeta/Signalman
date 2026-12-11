@@ -18,6 +18,10 @@ private let kDeviceMute = fourCC("mute")
 /// One audio output device the system currently offers, as shown in the menu.
 struct OutputDevice: Identifiable, Equatable {
     let id: AudioObjectID
+    /// The device's Core Audio UID. Unlike the numeric id, the UID survives
+    /// replugs and relaunches, so it is the key the output-preference ranking
+    /// stores. Falls back to the name if a device will not say.
+    let uid: String
     let name: String
     /// Nominal sample rate in Hz, or nil when the device will not say (some offline or
     /// AirPlay devices refuse the read).
@@ -53,6 +57,24 @@ final class AudioEngine {
     private(set) var devices: [OutputDevice] = []
     private(set) var defaultDeviceID: AudioObjectID?
 
+    /// The user's ranking of output devices, as device UIDs, highest preference
+    /// first. Empty means the reroute feature is off: Signalman only switches
+    /// when the user has ranked something. Stored UIDs of devices that are not
+    /// currently connected are kept, so a powered-down device regains its place
+    /// in the ranking when it returns.
+    private(set) var priorityUIDs: [String]
+
+    /// The UID of the output that was the default at the last refresh. When a
+    /// refresh finds this device gone from the list, the reroute fires. Updated
+    /// only here and in `select` — deliberately NOT in `defaultOutputChanged`:
+    /// when a device is unplugged, Core Audio fires the default-changed listener
+    /// and the device-list listener in an unspecified order, and adopting the
+    /// system's reassignment there would erase the very trigger the reroute
+    /// needs. A manual switch in System Settings therefore leaves this stale
+    /// until the next refresh; the reroute then honours the ranking, which is
+    /// the behaviour the setting promises.
+    private var lastKnownActiveUID: String?
+
     /// Current output volume, 0...1, or nil when the selected device has no volume control.
     private(set) var volume: Double?
     private(set) var isMuted = false
@@ -70,10 +92,13 @@ final class AudioEngine {
     var onStateChange: (() -> Void)?
 
     init() {
+        priorityUIDs = UserDefaults.standard.stringArray(forKey: Self.priorityKey) ?? []
         registerSystemListeners()
         refresh()
         sigLog("AudioEngine started; \(devices.count) output devices, default \(String(describing: defaultDeviceID))")
     }
+
+    private static let priorityKey = "outputPriority"
 
     // MARK: - Commands
 
@@ -100,6 +125,52 @@ final class AudioEngine {
         // the checkmark moves even if the listener is slow.
         defaultDeviceID = id
         readVolumeAndMute()
+        // A manual choice is the new active output for the reroute rule; the
+        // device-list listener's next refresh re-confirms it.
+        lastKnownActiveUID = devices.first { $0.id == id }?.uid
+    }
+
+    // MARK: - Output preference
+
+    /// The devices in ranking order: ranked UIDs first, in the stored order,
+    /// then anything unranked in enumeration order. Devices that are not
+    /// currently connected do not appear but keep their place in `priorityUIDs`.
+    var orderedDevices: [OutputDevice] {
+        let rank = Dictionary(uniqueKeysWithValues: priorityUIDs.enumerated().map { ($1, $0) })
+        return devices.enumerated()
+            .sorted { lhs, rhs in
+                let left = rank[lhs.element.uid] ?? Int.max
+                let right = rank[rhs.element.uid] ?? Int.max
+                if left != right { return left < right }
+                return lhs.offset < rhs.offset
+            }
+            .map { $0.element }
+    }
+
+    /// Move a device up or down the ranking by `delta` rows. Persisting the
+    /// reordered list ranks every connected device; UIDs of devices that are
+    /// not connected keep their relative place at the end.
+    func moveDevice(_ uid: String, by delta: Int) {
+        var ordered = orderedDevices.map { $0.uid }
+        guard let from = ordered.firstIndex(of: uid) else { return }
+        let to = min(max(from + delta, 0), ordered.count - 1)
+        guard to != from else { return }
+        ordered.remove(at: from)
+        ordered.insert(uid, at: to)
+        let connected = Set(ordered)
+        let away = priorityUIDs.filter { !connected.contains($0) }
+        priorityUIDs = ordered + away
+        UserDefaults.standard.set(priorityUIDs, forKey: Self.priorityKey)
+        sigLog("preference: '\(ordered.joined(separator: " > "))'")
+    }
+
+    /// The highest-ranked connected device, or nil when nothing is ranked or no
+    /// ranked device is connected. Pure, so the harness can test it.
+    static func rerouteTarget(devices: [OutputDevice], priority: [String]) -> OutputDevice? {
+        for uid in priority {
+            if let device = devices.first(where: { $0.uid == uid }) { return device }
+        }
+        return nil
     }
 
     func setVolume(_ value: Double) {
@@ -154,8 +225,23 @@ final class AudioEngine {
     func refresh() {
         devices = Self.outputDevices()
         defaultDeviceID = Self.currentDefaultOutputDevice()
+
+        // Reroute: the output that was active is no longer offered (powered
+        // down, unplugged, sleep). Move to the highest-ranked device that is
+        // still connected. A returning higher-ranked device does NOT yank the
+        // audio back; the listener stays where the reroute left it until the
+        // user chooses otherwise.
+        if let activeUID = lastKnownActiveUID,
+           !devices.contains(where: { $0.uid == activeUID }),
+           let target = Self.rerouteTarget(devices: devices, priority: priorityUIDs),
+           target.uid != activeUID {
+            sigLog("active output '\(activeUID)' went away; rerouting to '\(target.name)' (id \(target.id))")
+            select(target.id)
+        }
+
         attachDeviceListeners()
         readVolumeAndMute()
+        lastKnownActiveUID = devices.first { $0.id == defaultDeviceID }?.uid
     }
 
     private func readVolumeAndMute() {
@@ -301,9 +387,25 @@ final class AudioEngine {
             let channels = outputBufferListChannelCount(id)
             guard channels > 0 else { continue }
             let rate = nominalSampleRate(id)
-            result.append(OutputDevice(id: id, name: name, sampleRateHz: rate, channelCount: channels))
+            let uid = deviceUID(id) ?? name
+            result.append(OutputDevice(id: id, uid: uid, name: name, sampleRateHz: rate, channelCount: channels))
         }
         return result
+    }
+
+    /// The device's stable UID (kAudioDevicePropertyDeviceUID). Survives replugs
+    /// and relaunches, unlike the numeric id.
+    private static func deviceUID(_ id: AudioObjectID) -> String? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyDeviceUID,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain)
+        var uid: CFString?
+        var size = UInt32(MemoryLayout<CFString?>.size)
+        let status = withUnsafeMutablePointer(to: &uid) { pointer in
+            AudioObjectGetPropertyData(id, &address, 0, nil, &size, pointer)
+        }
+        return status == noErr ? uid as String? : nil
     }
 
     private static func deviceName(_ id: AudioObjectID) -> String? {

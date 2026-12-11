@@ -211,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sigLog("menu: settings")
         JorvikSettingsView.showWindow(appName: Self.appName) {
             CurrentStateSection(engine: AppDelegate.shared.engine)
+            OutputPreferenceSection(engine: AppDelegate.shared.engine)
         }
     }
 }
@@ -231,8 +232,49 @@ struct CurrentStateSection: View {
             }
         } header: {
             Text("Current state")
+        }
+    }
+}
+
+/// The output-preference ranking. Rows in ranking order with up/down buttons;
+/// the engine stores the order as device UIDs and reroutes to the highest
+/// ranked connected device when the active one goes away.
+struct OutputPreferenceSection: View {
+    let engine: AudioEngine
+
+    var body: some View {
+        let ordered = engine.orderedDevices
+        Section {
+            if ordered.isEmpty {
+                Text("No output devices").foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(ordered.enumerated()), id: \.element.uid) { index, device in
+                    HStack {
+                        Text(device.name)
+                        Spacer()
+                        Button {
+                            engine.moveDevice(device.uid, by: -1)
+                        } label: {
+                            Image(systemName: "chevron.up")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Move \(device.name) up")
+                        .disabled(index == 0)
+                        Button {
+                            engine.moveDevice(device.uid, by: 1)
+                        } label: {
+                            Image(systemName: "chevron.down")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Move \(device.name) down")
+                        .disabled(index == ordered.count - 1)
+                    }
+                }
+            }
+        } header: {
+            Text("Output preference")
         } footer: {
-            Text("Signalman switches the Mac's default audio output. It never changes per-app volume or routing.")
+            Text("When the selected output is unavailable, Signalman switches to the highest-ranked connected device.")
                 .foregroundStyle(.secondary)
         }
     }

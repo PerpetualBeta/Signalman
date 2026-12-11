@@ -7,6 +7,7 @@ A menu bar app that switches the Mac's default audio output. One click, no Syste
 - A mute button and volume slider control the current device. Dragging the slider while muted unmutes.
 - The menu bar icon shows a slashed speaker whenever the current output is muted, from any source: this app, the keyboard keys, or Control Centre.
 - Volume changes from the keyboard keys or elsewhere are reflected in the menu.
+- An Output preference list in Settings ranks the outputs. When the selected output is unavailable — powered down, unplugged, asleep — Signalman switches to the highest-ranked connected device. A device that comes back does not yank the audio back; the choice stays until you make another.
 - An About pane with version and source-code link, as in every Jorvik app.
 - About, Settings… and Quit are standard menu items, arranged the way every Jorvik app arranges them, with ⌘, and ⌘Q.
 - Signalman never touches per-app volume or routing. That needs a virtual audio driver, and this is not that app.
