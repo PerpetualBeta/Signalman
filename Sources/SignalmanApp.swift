@@ -66,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // The builder knows nothing about tags; the device rows carry their
         // Core Audio id in one. Layout: About, separator, then the actions.
-        for (offset, device) in engine.devices.enumerated() {
+        // The rows follow the user's output-preference ranking, not the
+        // system's enumeration order.
+        for (offset, device) in engine.orderedDevices.enumerated() {
             fresh.items[2 + offset].tag = Int(device.id)
         }
 
@@ -110,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 title: "No output devices",
                 action: #selector(selectDevice(_:)), target: self, isEnabled: false))
         }
-        for device in engine.devices {
+        for device in engine.orderedDevices {
             actions.append(JorvikMenuBuilder.ActionItem(
                 title: engine.displayName(device),
                 action: #selector(selectDevice(_:)),
