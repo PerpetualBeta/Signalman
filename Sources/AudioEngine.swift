@@ -64,6 +64,11 @@ final class AudioEngine {
     // simple correct trade against torn-down-and-rebuilt listener bookkeeping.
     private var listenedDeviceIDs: Set<AudioObjectID> = []
 
+    /// Called on the main actor after any state change. The AppKit shell uses it to keep
+    /// the bar icon in step with mute state from any source: this app, the keyboard keys,
+    /// Control Centre, System Settings.
+    var onStateChange: (() -> Void)?
+
     init() {
         registerSystemListeners()
         refresh()
@@ -116,6 +121,7 @@ final class AudioEngine {
         volume = Double(clamped)
         // Dragging the slider while muted means "play at this level", so unmute.
         if isMuted { setMuted(false) }
+        notifyChange()
     }
 
     func setMuted(_ muted: Bool) {
@@ -135,6 +141,11 @@ final class AudioEngine {
         }
         isMuted = muted
         pbLog("mute -> \(muted) on device \(id)")
+        notifyChange()
+    }
+
+    private func notifyChange() {
+        onStateChange?()
     }
 
     // MARK: - State refresh
@@ -174,6 +185,7 @@ final class AudioEngine {
         } else {
             isMuted = false
         }
+        notifyChange()
     }
 
     /// Register listeners for devices we have not seen before. Runs on main.
