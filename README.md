@@ -1,0 +1,35 @@
+# Patchbay
+
+A menu bar app that switches the Mac's default audio output. One click, no System Settings.
+
+- The menu lists every output device the system offers: built-in speakers, displays over HDMI or DisplayPort, USB devices, and AirPlay receivers.
+- The current device carries a checkmark. Each row shows its sample rate and channel count.
+- A mute button and volume slider control the current device. Dragging the slider while muted unmutes.
+- Volume changes from the keyboard keys or elsewhere are reflected in the menu.
+- Patchbay never touches per-app volume or routing. That needs a virtual audio driver, and this is not that app.
+
+Requires macOS 14 or later. Universal binary (Apple silicon and Intel). Private app for now.
+
+## Build
+
+    ./build.sh
+
+The script builds `build/Patchbay.app`, signs it, and installs it in /Applications. macOS 27 destroys the menu bar icon of an app run from anywhere else, so keep it in /Applications.
+
+## Settings
+
+Open at login is offered in the Settings window and is off by default.
+
+## Troubleshooting
+
+Diagnostic logging is off by default. To turn it on:
+
+    defaults write local.patchbay debugLogging -bool YES
+
+Lines are timestamped and appended to `~/Library/Logs/Patchbay/patchbay.log`. The log rotates at 4 MB and keeps one previous generation. To change the limit:
+
+    defaults write local.patchbay debugLogMaxBytes -int 20971520
+
+To turn logging off:
+
+    defaults delete local.patchbay debugLogging
