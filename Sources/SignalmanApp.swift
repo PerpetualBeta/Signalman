@@ -112,19 +112,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         for device in engine.devices {
             actions.append(JorvikMenuBuilder.ActionItem(
-                title: device.name,
+                title: engine.displayName(device),
                 action: #selector(selectDevice(_:)),
                 target: self,
                 state: device.id == engine.defaultDeviceID ? .on : .off,
-                attributedTitle: Self.deviceTitle(device)))
+                attributedTitle: Self.deviceTitle(device, displayName: engine.displayName(device))))
         }
         return actions
     }
 
     /// A device row's two-line title: the name at menu font, the sample-rate and
     /// channel detail below it in the smaller secondary style.
-    private static func deviceTitle(_ device: OutputDevice) -> NSAttributedString {
-        let name = NSMutableAttributedString(string: device.name, attributes: [
+    private static func deviceTitle(_ device: OutputDevice, displayName: String) -> NSAttributedString {
+        let name = NSMutableAttributedString(string: displayName, attributes: [
             .font: NSFont.menuFont(ofSize: 0),
         ])
         guard !device.detail.isEmpty else { return name }
@@ -224,7 +224,7 @@ struct CurrentStateSection: View {
     var body: some View {
         Section {
             if let current = engine.devices.first(where: { $0.id == engine.defaultDeviceID }) {
-                LabeledContent("Output", value: current.name)
+                LabeledContent("Output", value: engine.displayName(current))
                 LabeledContent("Sample rate", value: current.sampleRateHz.map { OutputDevice.format($0) } ?? "Unknown")
                 LabeledContent("Channels", value: "\(current.channelCount)")
             } else {
@@ -250,15 +250,22 @@ struct OutputPreferenceSection: View {
             } else {
                 ForEach(Array(ordered.enumerated()), id: \.element.uid) { index, device in
                     HStack {
-                        Text(device.name)
+                        Text(engine.displayName(device))
                         Spacer()
+                        Button {
+                            Self.presentRenameDialog(for: device, engine: engine)
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Rename \(engine.displayName(device))")
                         Button {
                             engine.moveDevice(device.uid, by: -1)
                         } label: {
                             Image(systemName: "chevron.up")
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("Move \(device.name) up")
+                        .accessibilityLabel("Move \(engine.displayName(device)) up")
                         .disabled(index == 0)
                         Button {
                             engine.moveDevice(device.uid, by: 1)
@@ -266,7 +273,7 @@ struct OutputPreferenceSection: View {
                             Image(systemName: "chevron.down")
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("Move \(device.name) down")
+                        .accessibilityLabel("Move \(engine.displayName(device)) down")
                         .disabled(index == ordered.count - 1)
                     }
                 }
@@ -276,6 +283,33 @@ struct OutputPreferenceSection: View {
         } footer: {
             Text("When the selected output is unavailable, Signalman switches to the highest-ranked connected device.")
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The rename dialog. Prefilled with what Signalman currently shows, so
+    /// clearing the field and confirming returns the system name; the explicit
+    /// button does the same in one click when an alias exists.
+    static func presentRenameDialog(for device: OutputDevice, engine: AudioEngine) {
+        let alert = NSAlert()
+        alert.messageText = "Rename \(engine.displayName(device))"
+        alert.informativeText = "Only Signalman shows this name. The system keeps its own."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
+        field.stringValue = engine.displayName(device)
+        field.selectText(nil)
+        alert.accessoryView = field
+        // The first added button is the default and sits rightmost.
+        alert.addButton(withTitle: "Rename")
+        if engine.aliases[device.uid] != nil {
+            alert.addButton(withTitle: "Use system name")
+        }
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            engine.setAlias(device.uid, field.stringValue)
+        case .alertSecondButtonReturn where engine.aliases[device.uid] != nil:
+            engine.setAlias(device.uid, "")
+        default:
+            break
         }
     }
 }

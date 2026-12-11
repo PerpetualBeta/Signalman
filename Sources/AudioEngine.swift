@@ -64,6 +64,13 @@ final class AudioEngine {
     /// in the ranking when it returns.
     private(set) var priorityUIDs: [String]
 
+    /// The user's display names, device UID to alias. The system name in Core
+    /// Audio is read-only hardware text; an alias only changes what Signalman
+    /// shows, in the menu, the settings pane and the current state. Keyed by UID
+    /// so a rename survives replugs, and kept for devices that are not
+    /// currently connected.
+    private(set) var aliases: [String: String]
+
     /// The UID of the output that was the default at the last refresh. When a
     /// refresh finds this device gone from the list, the reroute fires. Updated
     /// only here and in `select` — deliberately NOT in `defaultOutputChanged`:
@@ -93,12 +100,14 @@ final class AudioEngine {
 
     init() {
         priorityUIDs = UserDefaults.standard.stringArray(forKey: Self.priorityKey) ?? []
+        aliases = UserDefaults.standard.dictionary(forKey: Self.aliasKey) as? [String: String] ?? [:]
         registerSystemListeners()
         refresh()
         sigLog("AudioEngine started; \(devices.count) output devices, default \(String(describing: defaultDeviceID))")
     }
 
     private static let priorityKey = "outputPriority"
+    private static let aliasKey = "deviceAliases"
 
     // MARK: - Commands
 
@@ -162,6 +171,26 @@ final class AudioEngine {
         priorityUIDs = ordered + away
         UserDefaults.standard.set(priorityUIDs, forKey: Self.priorityKey)
         sigLog("preference: '\(ordered.joined(separator: " > "))'")
+    }
+
+    /// The name Signalman shows for a device: the user's alias if there is one,
+    /// otherwise the system name.
+    func displayName(_ device: OutputDevice) -> String {
+        if let alias = aliases[device.uid], !alias.isEmpty { return alias }
+        return device.name
+    }
+
+    /// Set or clear a device's display alias. An empty alias removes it and the
+    /// system name shows again.
+    func setAlias(_ uid: String, _ alias: String) {
+        let trimmed = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            aliases.removeValue(forKey: uid)
+        } else {
+            aliases[uid] = trimmed
+        }
+        UserDefaults.standard.set(aliases, forKey: Self.aliasKey)
+        sigLog("alias: '\(uid)' -> '\(trimmed.isEmpty ? "(system name)" : trimmed)'")
     }
 
     /// The highest-ranked connected device, or nil when nothing is ranked or no
