@@ -5,7 +5,9 @@ A menu bar app that switches the Mac's default audio output. One click, no Syste
 - The menu lists every output device the system offers: built-in speakers, displays over HDMI or DisplayPort, USB devices, and AirPlay receivers.
 - The current device carries a checkmark. Each row shows its sample rate and channel count.
 - A mute button and volume slider control the current device. Dragging the slider while muted unmutes.
+- The menu bar icon shows a slashed speaker whenever the current output is muted, from any source: this app, the keyboard keys, or Control Centre.
 - Volume changes from the keyboard keys or elsewhere are reflected in the menu.
+- An About pane with version and source-code link, as in every Jorvik app.
 - Patchbay never touches per-app volume or routing. That needs a virtual audio driver, and this is not that app.
 
 Requires macOS 14 or later. Universal binary (Apple silicon and Intel). Private app for now.
