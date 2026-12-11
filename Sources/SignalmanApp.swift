@@ -7,7 +7,7 @@ import SwiftUI
 /// what the macOS guidelines and every other Jorvik app do. SwiftUI still draws
 /// the settings pane content, hosted by JorvikSettingsView.
 @main
-enum PatchbayMain {
+enum SignalmanMain {
     static func main() {
         let app = NSApplication.shared
         app.delegate = AppDelegate.shared
@@ -18,7 +18,7 @@ enum PatchbayMain {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static let shared = AppDelegate()
 
-    static let appName = "Patchbay"
+    static let appName = "Signalman"
 
     let engine = AudioEngine()
     private var statusItem: NSStatusItem!
@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         // Keeps the item where the user pinned it across launches.
-        statusItem.autosaveName = "PatchbayStatusItem"
+        statusItem.autosaveName = "SignalmanStatusItem"
         statusItem.button?.image = Self.barIcon(muted: engine.isMuted)
         let menu = NSMenu()
         menu.delegate = self
@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine.onStateChange = { [weak self] in
             self?.statusItem.button?.image = Self.barIcon(muted: self?.engine.isMuted ?? false)
         }
-        pbLog("Patchbay started; \(engine.devices.count) output devices")
+        sigLog("Signalman started; \(engine.devices.count) output devices")
     }
 
     /// The bar icon follows the mute state, from any source. Template images so
@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// belongs to one menu, and copying finished items from a scratch menu
     /// leaves the live menu empty and nothing draws (measured 2026-12-11).
     func menuNeedsUpdate(_ menu: NSMenu) {
-        pbLog("menuNeedsUpdate fired")
+        sigLog("menuNeedsUpdate fired")
         let fresh = JorvikMenuBuilder.buildMenu(
             appName: Self.appName,
             aboutAction: #selector(showAbout),
@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(volumeItem)
             }
         }
-        pbLog("menu now has \(menu.items.count) items")
+        sigLog("menu now has \(menu.items.count) items")
     }
 
     /// A detached twin of `item`. NSMenuItem belongs to one menu, so the items
@@ -186,12 +186,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard sender.tag != 0 else { return }
-        pbLog("menu: select device tag \(sender.tag)")
+        sigLog("menu: select device tag \(sender.tag)")
         engine.select(AudioObjectID(sender.tag))
     }
 
     @objc private func toggleMute(_ sender: NSButton) {
-        pbLog("menu: mute -> \(!engine.isMuted)")
+        sigLog("menu: mute -> \(!engine.isMuted)")
         engine.setMuted(!engine.isMuted)
         sender.image = NSImage(systemSymbolName: engine.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                accessibilityDescription: "Mute")
@@ -203,12 +203,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showAbout() {
-        pbLog("menu: about")
-        JorvikAboutView.showWindow(appName: Self.appName, repoName: "Patchbay")
+        sigLog("menu: about")
+        JorvikAboutView.showWindow(appName: Self.appName, repoName: "Signalman")
     }
 
     @objc private func showSettings() {
-        pbLog("menu: settings")
+        sigLog("menu: settings")
         JorvikSettingsView.showWindow(appName: Self.appName) {
             CurrentStateSection(engine: AppDelegate.shared.engine)
         }
@@ -232,7 +232,7 @@ struct CurrentStateSection: View {
         } header: {
             Text("Current state")
         } footer: {
-            Text("Patchbay switches the Mac's default audio output. It never changes per-app volume or routing.")
+            Text("Signalman switches the Mac's default audio output. It never changes per-app volume or routing.")
                 .foregroundStyle(.secondary)
         }
     }

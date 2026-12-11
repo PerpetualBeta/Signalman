@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds build/Patchbay.app as a universal (Apple silicon + Intel) binary and
+# Builds build/Signalman.app as a universal (Apple silicon + Intel) binary and
 # installs it in /Applications.
 set -eu
 cd "$(dirname "$0")"
 
-APP=build/Patchbay.app
+APP=build/Signalman.app
 TARGET_OS=macos14.0
 rm -rf "$APP" build/obj
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/obj
@@ -19,19 +19,19 @@ cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 for ARCH in arm64 x86_64; do
 	xcrun swiftc -O -parse-as-library \
-		-target "$ARCH-apple-$TARGET_OS" Sources/*.swift Sources/JorvikKit/*.swift -o "build/obj/Patchbay-$ARCH"
+		-target "$ARCH-apple-$TARGET_OS" Sources/*.swift Sources/JorvikKit/*.swift -o "build/obj/Signalman-$ARCH"
 done
-lipo -create build/obj/Patchbay-arm64 build/obj/Patchbay-x86_64 -output "$APP/Contents/MacOS/Patchbay"
+lipo -create build/obj/Signalman-arm64 build/obj/Signalman-x86_64 -output "$APP/Contents/MacOS/Signalman"
 
 IDENTITY=$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')
-if [ -n "$IDENTITY" ] && codesign --force --options runtime --sign "$IDENTITY" --identifier local.patchbay "$APP" 2>/dev/null; then
+if [ -n "$IDENTITY" ] && codesign --force --options runtime --sign "$IDENTITY" --identifier local.signalman "$APP" 2>/dev/null; then
 	echo "Signed with Apple Development identity"
 else
-	codesign --force --sign - --identifier local.patchbay "$APP"
+	codesign --force --sign - --identifier local.signalman "$APP"
 	echo "Signed ad hoc"
 fi
 
-pkill -x Patchbay 2>/dev/null || true
-rm -rf /Applications/Patchbay.app
+pkill -x Signalman 2>/dev/null || true
+rm -rf /Applications/Signalman.app
 cp -R "$APP" /Applications/
-echo "Installed /Applications/Patchbay.app"
+echo "Installed /Applications/Signalman.app"

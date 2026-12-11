@@ -72,7 +72,7 @@ final class AudioEngine {
     init() {
         registerSystemListeners()
         refresh()
-        pbLog("AudioEngine started; \(devices.count) output devices, default \(String(describing: defaultDeviceID))")
+        sigLog("AudioEngine started; \(devices.count) output devices, default \(String(describing: defaultDeviceID))")
     }
 
     // MARK: - Commands
@@ -92,9 +92,9 @@ final class AudioEngine {
         }
         if status == noErr {
             let name = devices.first { $0.id == id }?.name ?? "?\(id)"
-            pbLog("default output -> \(name) (id \(id))")
+            sigLog("default output -> \(name) (id \(id))")
         } else {
-            pbLog("select(\(id)) FAILED status \(status)")
+            sigLog("select(\(id)) FAILED status \(status)")
         }
         // The system listener fires and refreshes state; update optimistically too so
         // the checkmark moves even if the listener is slow.
@@ -115,7 +115,7 @@ final class AudioEngine {
                 id, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), pointer)
         }
         if status != noErr {
-            pbLog("setVolume FAILED status \(status) on device \(id)")
+            sigLog("setVolume FAILED status \(status) on device \(id)")
             return
         }
         volume = Double(clamped)
@@ -136,11 +136,11 @@ final class AudioEngine {
                 id, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), pointer)
         }
         if status != noErr {
-            pbLog("setMuted FAILED status \(status) on device \(id)")
+            sigLog("setMuted FAILED status \(status) on device \(id)")
             return
         }
         isMuted = muted
-        pbLog("mute -> \(muted) on device \(id)")
+        sigLog("mute -> \(muted) on device \(id)")
         notifyChange()
     }
 
@@ -226,7 +226,7 @@ final class AudioEngine {
         let newDefault = Self.currentDefaultOutputDevice()
         if newDefault != defaultDeviceID {
             let name = devices.first { $0.id == newDefault }?.name ?? "?\(String(describing: newDefault))"
-            pbLog("default output changed externally -> \(name)")
+            sigLog("default output changed externally -> \(name)")
         }
         defaultDeviceID = newDefault
         readVolumeAndMute()
@@ -246,7 +246,7 @@ final class AudioEngine {
         let block: AudioObjectPropertyListenerBlock = { _, _ in handler() }
         let status = AudioObjectAddPropertyListenerBlock(objectID, &address, DispatchQueue.main, block)
         if status != noErr {
-            pbLog("addListener FAILED selector \(selector) on \(objectID) status \(status)")
+            sigLog("addListener FAILED selector \(selector) on \(objectID) status \(status)")
         }
     }
 
