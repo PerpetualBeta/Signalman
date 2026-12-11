@@ -2,6 +2,10 @@
 
 A menu bar app that switches the Mac's default audio output. One click, no System Settings.
 
+![The Signalman menu](assets/menu.png)
+
+![Signalman settings](assets/settings.png)
+
 - The menu lists every output device the system offers: built-in speakers, displays over HDMI or DisplayPort, USB devices, and AirPlay receivers.
 - The current device carries a checkmark. Each row shows its sample rate and channel count.
 - A mute button and volume slider control the current device. Dragging the slider while muted unmutes.
