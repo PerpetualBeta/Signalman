@@ -1,5 +1,6 @@
-// Renders assets/AppIcon.icns on the Jorvik brand plate: run
-// `swift assets/make-icon.swift` from the repo root.
+// Renders the iconset for AppIcon.icns at the repo root on the Jorvik brand
+// plate: run `swift assets/make-icon.swift` from the repo root, then
+// `iconutil -c icns assets/AppIcon.iconset -o AppIcon.icns`.
 import AppKit
 
 let sizes = [16, 32, 128, 256, 512]

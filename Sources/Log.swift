@@ -1,8 +1,8 @@
 import Foundation
 
 // Diagnostic logging — off by default, enabled per-machine via:
-//   defaults write local.signalman debugLogging -bool YES
-//   defaults delete local.signalman debugLogging   # turn off
+//   defaults write cc.jorviksoftware.Signalman debugLogging -bool YES
+//   defaults delete cc.jorviksoftware.Signalman debugLogging   # turn off
 // When on, timestamped lines are appended to
 //   ~/Library/Logs/Signalman/signalman.log
 // and the run before the last rotation is kept in signalman.log.1.
@@ -29,7 +29,7 @@ private let sigLogFmt: DateFormatter = {
 /// Rotate once the live log passes this many bytes, keeping one previous generation, so
 /// the logs can never occupy more than twice this figure. Knob, as in Nomen and MenuTidy:
 ///
-///     defaults write local.signalman debugLogMaxBytes -int 20971520
+///     defaults write cc.jorviksoftware.Signalman debugLogMaxBytes -int 20971520
 private var sigLogMaxBytes: Int {
     let stored = UserDefaults.standard.integer(forKey: "debugLogMaxBytes")
     return stored > 0 ? stored : 4 * 1024 * 1024

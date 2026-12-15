@@ -1,2 +1,21 @@
+# Build outputs
+*.app
+*.zip
+*.saver
+.build/
 build/
+_CodeSignature/
+*.o
+*.d
+
+# macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+
+# Temp
+*.swp
+*.swo
+
+# Claude Code session scratch (worktrees, local state)
+.claude/

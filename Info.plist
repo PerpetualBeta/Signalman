@@ -4,7 +4,7 @@
 <dict>
 	<key>CFBundleName</key><string>Signalman</string>
 	<key>CFBundleDisplayName</key><string>Signalman</string>
-	<key>CFBundleIdentifier</key><string>local.signalman</string>
+	<key>CFBundleIdentifier</key><string>cc.jorviksoftware.Signalman</string>
 	<key>CFBundleExecutable</key><string>Signalman</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
@@ -14,5 +14,9 @@
 	<key>LSUIElement</key><true/>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHumanReadableCopyright</key><string>Switches the Mac's default audio output.</string>
+	<key>SUFeedURL</key><string>https://jorviksoftware.cc/appcasts/signalman.xml</string>
+	<key>SUPublicEDKey</key><string>zVc7rs8EiLmlDAYpgaIItjnHtsCkvyVVub+I0/sSb3Q=</string>
+	<key>SUEnableAutomaticChecks</key><true/>
+	<key>SUScheduledCheckInterval</key><integer>86400</integer>
 </dict>
 </plist>

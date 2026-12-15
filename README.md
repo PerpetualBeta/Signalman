@@ -17,13 +17,33 @@ A menu bar app that switches the Mac's default audio output. One click, no Syste
 - About, Settings… and Quit are standard menu items, arranged the way every Jorvik app arranges them, with ⌘, and ⌘Q.
 - Signalman never touches per-app volume or routing. That needs a virtual audio driver, and this is not that app.
 
-Requires macOS 14 or later. Universal binary (Apple silicon and Intel). Private app for now.
+Requires macOS 14 or later. Universal binary (Apple silicon and Intel).
 
-## Build
+## Installation
 
-    ./build.sh
+Two formats on every release — both signed and notarised, pick whichever suits:
 
-The script builds `build/Signalman.app`, signs it, and installs it in /Applications. macOS 27 destroys the menu bar icon of an app run from anywhere else, so keep it in /Applications.
+- **[Installer (`.pkg`)](https://github.com/PerpetualBeta/Signalman/releases/latest/download/Signalman.pkg)** — recommended for first-time installs. Double-click to run; macOS Installer places the app in `/Applications` without quarantine or App Translocation.
+- **[Download (`.zip`)](https://github.com/PerpetualBeta/Signalman/releases/latest)** — unzip and drag `Signalman.app` to your Applications folder.
+
+Or install it with [Homebrew](https://brew.sh):
+
+    brew install --cask perpetualbeta/jorvik/signalman
+
+## Building from source
+
+Signalman is a Swift app with no dependencies beyond macOS system frameworks. No Xcode project is required.
+
+The build is driven by the shared [`release.mk`](https://github.com/PerpetualBeta/jorvik-release) Make include, so `jorvik-release` has to be checked out **beside this repo** — the Makefile looks for it at `../jorvik-release/`. macOS ships GNU Make 3.81 as `make`, which is too old, so `gmake` comes from [Homebrew](https://brew.sh).
+
+```bash
+brew install make
+git clone https://github.com/PerpetualBeta/jorvik-release.git
+cd Signalman
+gmake build
+```
+
+The build lands in `.build/Signalman.app`. macOS 27 destroys the menu bar icon of an app run from anywhere other than `/Applications`, so for daily use copy it there once.
 
 ## Settings
 
@@ -33,12 +53,12 @@ Open at login is offered in the Settings window and is off by default.
 
 Diagnostic logging is off by default. To turn it on:
 
-    defaults write local.signalman debugLogging -bool YES
+    defaults write cc.jorviksoftware.Signalman debugLogging -bool YES
 
 Lines are timestamped and appended to `~/Library/Logs/Signalman/signalman.log`. The log rotates at 4 MB and keeps one previous generation. To change the limit:
 
-    defaults write local.signalman debugLogMaxBytes -int 20971520
+    defaults write cc.jorviksoftware.Signalman debugLogMaxBytes -int 20971520
 
 To turn logging off:
 
-    defaults delete local.signalman debugLogging
+    defaults delete cc.jorviksoftware.Signalman debugLogging

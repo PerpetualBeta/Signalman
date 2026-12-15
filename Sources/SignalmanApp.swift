@@ -1,5 +1,6 @@
 import AppKit
 import CoreAudio
+import Sparkle
 import SwiftUI
 
 /// Entry point. The shell is AppKit, not SwiftUI's MenuBarExtra: real menu items
@@ -23,7 +24,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let engine = AudioEngine()
     private var statusItem: NSStatusItem!
 
+    // Sparkle. The controller is lazy, so it must be touched at launch or the
+    // updater never starts (the estate's recorded trap).
+    private let sparkleUserDriverDelegate = JorvikUserDriverDelegate()
+    private lazy var sparkleUpdater = SPUStandardUpdaterController(
+        startingUpdater: true,
+        updaterDelegate: nil,
+        userDriverDelegate: sparkleUserDriverDelegate
+    )
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        migrateLegacyDefaults()
+
+        // An accessory app has no menu bar drawn, but AppKit routes key
+        // equivalents (Command+Q and friends) through one.
+        JorvikApplicationMenu.install()
+        // REQUIRED: `sparkleUpdater` is lazy; without this line Sparkle's
+        // updater never starts.
+        _ = sparkleUpdater
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         // Keeps the item where the user pinned it across launches.
         statusItem.autosaveName = "SignalmanStatusItem"
@@ -44,6 +63,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                             accessibilityDescription: Self.appName)
         image?.isTemplate = true
         return image
+    }
+
+    /// One-time carry-over for installs from the pre-release dev build, which
+    /// ran under the bundle id `local.signalman`. Copies the output-preference
+    /// ranking and the device aliases into the new domain when the new domain
+    /// is still empty, so a rename never costs the user their setup. The old
+    /// domain is left in place; nothing reads it again.
+    private func migrateLegacyDefaults() {
+        let legacy = UserDefaults(suiteName: "local.signalman")
+        guard let legacy else { return }
+        let standard = UserDefaults.standard
+        if standard.stringArray(forKey: "outputPriority") == nil,
+           let priority = legacy.stringArray(forKey: "outputPriority") {
+            standard.set(priority, forKey: "outputPriority")
+        }
+        if standard.dictionary(forKey: "deviceAliases") == nil,
+           let aliases = legacy.dictionary(forKey: "deviceAliases") as? [String: String] {
+            standard.set(aliases, forKey: "deviceAliases")
+        }
     }
 
     // MARK: - Menu
@@ -120,6 +158,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 state: device.id == engine.defaultDeviceID ? .on : .off,
                 attributedTitle: Self.deviceTitle(device, displayName: engine.displayName(device))))
         }
+        actions.append(JorvikMenuBuilder.ActionItem(
+            title: "Check for Updates\u{2026}",
+            action: #selector(checkForUpdates(_:)),
+            target: self))
         return actions
     }
 
@@ -204,9 +246,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine.setVolume(sender.doubleValue)
     }
 
+    @objc private func checkForUpdates(_ sender: Any?) {
+        sigLog("menu: check for updates")
+        sparkleUpdater.checkForUpdates(sender)
+    }
+
     @objc private func showAbout() {
         sigLog("menu: about")
-        JorvikAboutView.showWindow(appName: Self.appName, repoName: "Signalman")
+        JorvikAboutView.showWindow(
+            appName: Self.appName,
+            repoName: "signalman",
+            productPage: "utilities/signalman"
+        )
     }
 
     @objc private func showSettings() {

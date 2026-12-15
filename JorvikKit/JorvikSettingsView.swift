@@ -113,7 +113,11 @@ struct JorvikSettingsView<AppSettings: View>: View {
         // the title bar too: `setContentSize` takes a *content* height and the
         // chrome is added on top, so the title bar comes out of the budget or it
         // is spent twice. (A titled window adds no width, hence height only.)
-        let style: NSWindow.StyleMask = [.titled, .closable]
+        // Resizable: the creation size below is a default (floored and capped),
+        // not a cage. The user can drag the edges, and the window keeps that
+        // size — see `JorvikSettingsWindowSizer` for why the re-clamp only
+        // guards "stays on screen" and never re-applies the cap.
+        let style: NSWindow.StyleMask = [.titled, .closable, .resizable]
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         let size = JorvikSettingsMetrics.contentSize(fitting: fittingSize, on: screen, style: style)
@@ -123,6 +127,9 @@ struct JorvikSettingsView<AppSettings: View>: View {
         window.styleMask = style
         window.isReleasedWhenClosed = false
         window.setContentSize(size)
+        // The resize floor reads the same constant as the view's minimum frame,
+        // so the two agree on where the bottom is; neither can drift alone.
+        window.contentMinSize = JorvikSettingsMetrics.minContentSize
         // The cause, rather than the symptom: left to itself AppKit hands
         // first-responder status to the first text field in the form. The scroll
         // correction below stays as the safety net, since SwiftUI's own focus
@@ -149,17 +156,20 @@ private enum JorvikSettingsWindowCache {
     static var sizer: JorvikSettingsWindowSizer?
 }
 
-/// Holds a settings window to the display cap after the display has changed.
+/// Keeps the settings window on screen after the world moves.
 ///
-/// The cap is applied when the window is built, against the screen it is about to appear
-/// on — and then the world moves: the user switches from an external panel to the built-in
-/// one, unplugs a display, or drags the window somewhere smaller. A window that was 80% of
-/// a 1440-tall screen is *taller than* a 1080-tall one, and once its bottom edge is off the
-/// screen the form cannot be scrolled to the end and the window cannot be dragged up,
-/// because macOS pins the title bar below the menu bar.
+/// The window is sized once, at creation, against the screen it is about to appear on,
+/// and then it is resizable, and the world still moves: the user switches from an external
+/// panel to the built-in one, unplugs a display, or drags the window somewhere smaller.
+/// A window that was 80% of a 1440-tall screen is *taller than* a 1080-tall one, and once
+/// its bottom edge is off the screen the form cannot be scrolled to the end and the window
+/// cannot be dragged up, because macOS pins the title bar below the menu bar.
 ///
-/// So the same arithmetic is re-applied on the two events that can invalidate it, and when
-/// a cached window is shown again.
+/// So `clamp()` runs on the two events that can invalidate placement, and when a cached
+/// window is reshown. It shrinks the window ONLY when it no longer fits the display it
+/// is on, then nudges its origin back inside. The creation cap is deliberately not
+/// re-applied here: since the window became resizable, a size the user chose is the
+/// user's to keep.
 final class JorvikSettingsWindowSizer: NSObject {
 
     private weak var window: NSWindow?
@@ -184,17 +194,26 @@ final class JorvikSettingsWindowSizer: NSObject {
         DispatchQueue.main.async { [weak self] in self?.clamp() }
     }
 
-    /// Bring the window back inside the current display's cap, and back on screen.
+    /// Shrink the window only if it no longer fits the display it is on, and
+    /// bring it back on screen.
     func clamp() {
         guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let fitting = window.contentViewController?.view.fittingSize ?? window.frame.size
-        let capped = JorvikSettingsMetrics.contentSize(fitting: fitting, on: screen,
-                                                      style: window.styleMask)
-        if window.contentView?.frame.size != capped { window.setContentSize(capped) }
+        // The budget pays for the chrome too, as at creation: a content height
+        // equal to the visible area would put the title bar off the top.
+        let chromeHeight = NSWindow.frameRect(forContentRect: .zero,
+                                              styleMask: window.styleMask).height
+        let visible = screen.visibleFrame
+        let maxContent = NSSize(width: visible.width,
+                                height: max(visible.height - chromeHeight,
+                                            JorvikSettingsMetrics.minContentSize.height))
+        if let content = window.contentView?.frame.size,
+           content.width > maxContent.width || content.height > maxContent.height {
+            window.setContentSize(NSSize(width: min(content.width, maxContent.width),
+                                         height: min(content.height, maxContent.height)))
+        }
         // Sizing alone is not enough: a window whose top-left stayed put can still hang off
         // the bottom. Nudge it back inside the visible area.
         var frame = window.frame
-        let visible = screen.visibleFrame
         frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
         frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
         if frame != window.frame { window.setFrame(frame, display: true) }
